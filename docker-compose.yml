@@ -1,0 +1,289 @@
+version: '3.8'
+
+services:
+  # Nacos数据库
+  nacos-db:
+    image: mysql:8.0
+    container_name: stu-dor-nacos-db
+    environment:
+      MYSQL_ROOT_PASSWORD: nacos123
+      MYSQL_DATABASE: nacos
+      MYSQL_USER: nacos
+      MYSQL_PASSWORD: nacos123
+    ports:
+      - "3306:3306"
+    volumes:
+      - nacos-db-data:/var/lib/mysql
+      - ./init-sql/nacos-init-fixed.sql:/docker-entrypoint-initdb.d/nacos-init.sql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    networks:
+      - stu-dor-network
+      
+
+  # Nacos服务注册中心
+  nacos:
+    image: nacos/nacos-server:v2.1.0
+    container_name: stu-dor-nacos
+    restart: unless-stopped
+    environment:
+      MODE: standalone
+      SPRING_DATASOURCE_PLATFORM: mysql
+      MYSQL_SERVICE_HOST: nacos-db
+      MYSQL_SERVICE_DB_NAME: nacos
+      MYSQL_SERVICE_PORT: 3306
+      MYSQL_SERVICE_USER: nacos
+      MYSQL_SERVICE_PASSWORD: nacos123
+      MYSQL_SERVICE_DB_PARAM: utf8&connectTimeout=1000&socketTimeout=3000&autoReconnect=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      NACOS_AUTH_ENABLE: "true"
+      NACOS_AUTH_IDENTITY_KEY: "stu-dor-secret-key"
+      NACOS_AUTH_IDENTITY_VALUE: "stu-dor-secret-value"
+      NACOS_AUTH_TOKEN: "stu-dor-token-secret"
+    ports:
+      - "8848:8848"
+      - "9848:9848"
+    depends_on:
+      nacos-db:
+        condition: service_healthy
+    volumes:
+      - nacos-logs:/home/nacos/logs
+      - nacos-data:/home/nacos/data
+    command: >
+        sh -c "
+        echo '第一次启动Nacos...';
+        /home/nacos/startup.sh -m standalone;
+        sleep 20;
+        echo '10秒后重启Nacos...';
+        /home/nacos/shutdown.sh;
+        echo '重新启动Nacos...';
+        exec /home/nacos/startup.sh -m standalone
+        "
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8848/nacos/"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+    networks:
+      - stu-dor-network
+
+  # 用户服务数据库
+  user-db:
+    image: mysql:8.0
+    container_name: stu-dor-user-db
+    environment:
+      MYSQL_ROOT_PASSWORD: root123
+      MYSQL_DATABASE: user_db
+      MYSQL_USER: admin
+      MYSQL_PASSWORD: admin123
+    ports:
+      - "3307:3306"
+    volumes:
+      - user-db-data:/var/lib/mysql
+      - ./init-sql/init.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-proot123"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    networks:
+      - stu-dor-network
+
+  # 宿舍服务数据库
+  dorm-db:
+    image: mysql:8.0
+    container_name: stu-dor-dorm-db
+    environment:
+      MYSQL_ROOT_PASSWORD: root123
+      MYSQL_DATABASE: dorm_db
+      MYSQL_USER: admin
+      MYSQL_PASSWORD: admin123
+    ports:
+      - "3308:3306"
+    volumes:
+      - dorm-db-data:/var/lib/mysql
+      - ./init-sql/init.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-proot123"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    networks:
+      - stu-dor-network
+
+  # 入住服务数据库
+  checkin-db:
+    image: mysql:8.0
+    container_name: stu-dor-checkin-db
+    environment:
+      MYSQL_ROOT_PASSWORD: root123
+      MYSQL_DATABASE: checkin_db
+      MYSQL_USER: admin
+      MYSQL_PASSWORD: admin123
+    ports:
+      - "3309:3306"
+    volumes:
+      - checkin-db-data:/var/lib/mysql
+      - ./init-sql/init.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-proot123"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    networks:
+      - stu-dor-network
+
+  # 用户服务
+  user-service:
+    build:
+      context: ./user-service
+      dockerfile: Dockerfile
+    container_name: stu-dor-user-service
+    environment:
+      SPRING_PROFILES_ACTIVE: default
+      JAVA_OPTS: "-Xmx512m -Xms256m"
+      # 数据库配置
+      SPRING_DATASOURCE_URL: jdbc:mysql://user-db:3306/user_db?useUnicode=true&characterEncoding=utf-8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_USERNAME: admin
+      SPRING_DATASOURCE_PASSWORD: admin123
+      # Nacos配置
+      SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: nacos:8848
+      SPRING_CLOUD_NACOS_DISCOVERY_USERNAME: nacos
+      SPRING_CLOUD_NACOS_DISCOVERY_PASSWORD: nacos
+      SPRING_CLOUD_NACOS_DISCOVERY_NAMESPACE: public
+    ports:
+      - "8081:8081"
+    depends_on:
+      user-db:
+        condition: service_healthy
+      nacos:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8081/actuator/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    networks:
+      - stu-dor-network
+
+  # 宿舍服务
+  dorm-service:
+    build:
+      context: ./dorm-service
+      dockerfile: Dockerfile
+    container_name: stu-dor-dorm-service
+    environment:
+      SPRING_PROFILES_ACTIVE: default
+      JAVA_OPTS: "-Xmx512m -Xms256m"
+      # 数据库配置
+      SPRING_DATASOURCE_URL: jdbc:mysql://dorm-db:3306/dorm_db?useUnicode=true&characterEncoding=utf-8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_USERNAME: admin
+      SPRING_DATASOURCE_PASSWORD: admin123
+      # Nacos配置
+      SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: nacos:8848
+      SPRING_CLOUD_NACOS_DISCOVERY_USERNAME: nacos
+      SPRING_CLOUD_NACOS_DISCOVERY_PASSWORD: nacos
+      SPRING_CLOUD_NACOS_DISCOVERY_NAMESPACE: public
+    ports:
+      - "8082:8082"
+    depends_on:
+      dorm-db:
+        condition: service_healthy
+      nacos:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8082/actuator/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    networks:
+      - stu-dor-network
+
+  # 入住服务
+  checkin-service:
+    build:
+      context: ./checkin-service
+      dockerfile: Dockerfile
+    container_name: stu-dor-checkin-service
+    environment:
+      SPRING_PROFILES_ACTIVE: default
+      JAVA_OPTS: "-Xmx512m -Xms256m"
+      # 数据库配置
+      SPRING_DATASOURCE_URL: jdbc:mysql://checkin-db:3306/checkin_db?useUnicode=true&characterEncoding=utf-8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_USERNAME: admin
+      SPRING_DATASOURCE_PASSWORD: admin123
+      # Nacos配置
+      SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: nacos:8848
+      SPRING_CLOUD_NACOS_DISCOVERY_USERNAME: nacos
+      SPRING_CLOUD_NACOS_DISCOVERY_PASSWORD: nacos
+      SPRING_CLOUD_NACOS_DISCOVERY_NAMESPACE: public
+    ports:
+      - "8083:8083"
+    depends_on:
+      checkin-db:
+        condition: service_healthy
+      nacos:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8083/actuator/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    networks:
+      - stu-dor-network
+
+  # API网关
+  api-gateway:
+    build:
+      context: ./api-gateway
+      dockerfile: Dockerfile
+    container_name: stu-dor-api-gateway
+    environment:
+      SPRING_PROFILES_ACTIVE: default
+      JAVA_OPTS: "-Xmx512m -Xms256m"
+      # Nacos配置
+      SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: nacos:8848
+      SPRING_CLOUD_NACOS_DISCOVERY_USERNAME: nacos
+      SPRING_CLOUD_NACOS_DISCOVERY_PASSWORD: nacos
+      SPRING_CLOUD_NACOS_DISCOVERY_NAMESPACE: public
+    ports:
+      - "8080:8080"
+    depends_on:
+      nacos:
+        condition: service_healthy
+      user-service:
+        condition: service_healthy
+      dorm-service:
+        condition: service_healthy
+      checkin-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8080/actuator/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    networks:
+      - stu-dor-network
+
+networks:
+  stu-dor-network:
+    driver: bridge
+
+volumes:
+  nacos-db-data:
+  nacos-logs:
+  nacos-data:
+  user-db-data:
+  dorm-db-data:
+  checkin-db-data:

@@ -1,0 +1,71 @@
+spring:
+  application:
+    name: user-service
+  
+  # 负载均衡配置
+  cloud:
+    loadbalancer:
+      ribbon:
+        enabled: false   
+      configurations: default
+    nacos:
+      discovery:
+        server-addr: nacos:8848
+        namespace: public
+        group: DEFAULT_GROUP
+        username: nacos
+        password: nacos
+  
+  # 数据库配置
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://user-db:3306/user_db?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai
+    username: admin
+    password: admin123
+  
+  # SQL初始化配置
+  sql:
+    init:
+      mode: always
+      schema-locations: classpath:sql/init.sql
+      data-locations: classpath:sql/init.sql
+  
+  # MyBatis配置
+  mybatis:
+    mapper-locations: classpath*:mapper/*.xml
+    type-aliases-package: com.kavic.studor.user_service.entity
+    configuration:
+      map-underscore-to-camel-case: true
+      log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+      log-prefix: MYBATIS
+    config-location: classpath:mybatis-config.xml
+
+
+# 服务端口
+server:
+  port: 8081
+
+# JWT配置
+jwt:
+  secret: studor-user-service-secret-key-2025
+  expiration: 86400000  # 24小时
+  refresh-expiration: 604800000  # 7天
+
+# 健康检查端点
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: always
+
+# 日志配置
+logging:
+  level:
+    com.kavic.studor.user_service: debug
+    org.springframework.security: debug
+    org.mybatis: trace
+    org.apache.ibatis: trace
+    com.alibaba.nacos: info

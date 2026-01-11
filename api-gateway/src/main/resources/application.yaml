@@ -1,0 +1,83 @@
+spring:
+  application:
+    name: api-gateway
+  cloud:
+    # 负载均衡配置
+    loadbalancer:
+      ribbon:
+        enabled: false   
+      configurations: default
+    nacos:
+      discovery:
+        server-addr: nacos:8848
+        namespace: public
+        group: DEFAULT_GROUP
+        username: nacos
+        password: nacos
+      config:
+        enabled: false
+    gateway:
+      discovery:
+        locator:
+          enabled: true
+          lower-case-service-id: true
+      routes:
+        # 用户服务路由
+        - id: user-service
+          uri: lb://user-service
+          predicates:
+            - Path=/api/user/**, /api/auth/**
+
+        # 宿舍服务路由
+        - id: dorm-service
+          uri: lb://dorm-service
+          predicates:
+            - Path=/api/dorm/**
+
+        # 入住服务路由
+        - id: checkin-service
+          uri: lb://checkin-service
+          predicates:
+            - Path=/api/checkin/**
+      # CORS配置
+      globalcors:
+        cors-configurations:
+          '[/**]':
+            allowed-origin-patterns: "*"
+            allowed-methods:
+              - GET
+              - POST
+              - PUT
+              - DELETE
+              - OPTIONS
+            allowed-headers: "*"
+            allow-credentials: true
+            max-age: 3600
+
+
+  # 安全配置
+  security:
+    user:
+      name: admin
+      password: admin123
+
+# 服务端口
+server:
+  port: 8080
+
+# 日志配置
+logging:
+  level:
+    com.kavic.studor.api_gateway: debug
+    org.springframework.cloud.gateway: debug
+    com.alibaba.nacos: info
+
+# 健康检查端点
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: always

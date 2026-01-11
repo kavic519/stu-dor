@@ -1,0 +1,145 @@
+# 入住服务API测试示例
+# 使用VS Code的REST Client插件或类似工具可以直接运行这些请求
+
+### 基础URL
+@baseUrl = http://localhost:8083
+@gatewayUrl = http://localhost:8080
+
+### 1. 提交入住申请
+POST {{gatewayUrl}}/api/checkin/applications
+Content-Type: application/json
+
+{
+  "studentId": 1001,
+  "applicationType": "CHECKIN",
+  "preferredBuildingType": "MALE",
+  "preferredRoomType": "FOUR_PERSON",
+  "reason": "新生入学需要住宿"
+}
+
+### 2. 查询学生申请列表
+GET {{gatewayUrl}}/api/checkin/applications/student/1001
+
+### 3. 查询待审核申请
+GET {{gatewayUrl}}/api/checkin/applications/pending
+
+### 4. 审核申请（假设申请ID为1）
+PUT {{gatewayUrl}}/api/checkin/applications/1/audit
+Content-Type: application/json
+
+{
+  "status": "APPROVED",
+  "auditUserId": 2001,
+  "auditRemark": "符合入住条件，审核通过"
+}
+
+### 5. 分配床位
+POST {{gatewayUrl}}/api/checkin/allocations
+Content-Type: application/json
+
+{
+  "studentId": 1001,
+  "bedId": 5001,
+  "checkinDate": "2025-12-28",
+  "expectedCheckoutDate": "2026-06-30",
+  "remark": "新生入学分配"
+}
+
+### 6. 查询学生住宿记录
+GET {{gatewayUrl}}/api/checkin/allocations/student/1001
+
+### 7. 查询在住记录
+GET {{gatewayUrl}}/api/checkin/allocations/checked-in
+
+### 8. 办理退宿（假设记录ID为1）
+PUT {{gatewayUrl}}/api/checkin/allocations/1/checkout
+
+### 9. 查询已退宿记录
+GET {{gatewayUrl}}/api/checkin/allocations/checked-out
+
+### 10. 取消申请（假设申请ID为1，学生ID为1001）
+PUT {{gatewayUrl}}/api/checkin/applications/1/cancel?studentId=1001
+
+### 11. 提交调换申请
+POST {{gatewayUrl}}/api/checkin/applications
+Content-Type: application/json
+
+{
+  "studentId": 1002,
+  "applicationType": "SWAP",
+  "preferredBuildingType": "MALE",
+  "preferredRoomType": "SIX_PERSON",
+  "reason": "希望换到六人间"
+}
+
+### 12. 测试字段验证错误 - 缺少必填字段
+POST {{gatewayUrl}}/api/checkin/applications
+Content-Type: application/json
+
+{
+  "preferredBuildingType": "MALE",
+  "preferredRoomType": "FOUR_PERSON"
+}
+
+### 13. 测试字段验证错误 - 无效的枚举值
+POST {{gatewayUrl}}/api/checkin/applications
+Content-Type: application/json
+
+{
+  "studentId": 1003,
+  "applicationType": "INVALID_TYPE",
+  "preferredBuildingType": "INVALID_BUILDING"
+}
+
+### 14. 测试查询不存在的学生申请
+GET {{gatewayUrl}}/api/checkin/applications/student/9999
+
+### 15. 测试查询不存在的住宿记录
+GET {{gatewayUrl}}/api/checkin/allocations/student/9999
+
+### 16. 测试审核不存在的申请
+PUT {{gatewayUrl}}/api/checkin/applications/9999/audit
+Content-Type: application/json
+
+{
+  "status": "APPROVED",
+  "auditUserId": 2001,
+  "auditRemark": "测试"
+}
+
+### 17. 测试重复分配床位（需要先有一个在住记录）
+# 先分配一个床位
+POST {{gatewayUrl}}/api/checkin/allocations
+Content-Type: application/json
+
+{
+  "studentId": 1003,
+  "bedId": 5002,
+  "checkinDate": "2025-12-28",
+  "expectedCheckoutDate": "2026-06-30",
+  "remark": "测试重复分配"
+}
+
+# 尝试重复分配
+POST {{gatewayUrl}}/api/checkin/allocations
+Content-Type: application/json
+
+{
+  "studentId": 1003,
+  "bedId": 5003,
+  "checkinDate": "2025-12-28",
+  "expectedCheckoutDate": "2026-06-30",
+  "remark": "测试重复分配"
+}
+
+### 18. 测试分配已被占用的床位
+POST {{gatewayUrl}}/api/checkin/allocations
+Content-Type: application/json
+
+{
+  "studentId": 1004,
+  "bedId": 5002,
+  "checkinDate": "2025-12-28",
+  "expectedCheckoutDate": "2026-06-30",
+  "remark": "测试床位占用"
+}

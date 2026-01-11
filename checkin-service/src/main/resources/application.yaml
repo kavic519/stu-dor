@@ -1,0 +1,79 @@
+spring:
+  application:
+    name: checkin-service
+  
+  # 数据库配置
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://checkin-db:3306/checkin_db?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai
+    username: admin
+    password: admin123
+  
+  # MyBatis配置
+  mybatis:
+    mapper-locations: classpath*:mapper/*.xml
+    type-aliases-package: com.kavic.studor.checkin_service.entity
+    configuration:
+      map-underscore-to-camel-case: true
+      log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+      log-prefix: MYBATIS
+  
+  # Nacos配置
+  cloud:
+    nacos:
+      discovery:
+        server-addr: nacos:8848
+        namespace: public
+        group: DEFAULT_GROUP
+        username: nacos
+        password: nacos
+
+# 服务端口
+server:
+  port: 8083
+
+# 健康检查端点
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: always
+
+# Resilience4j熔断器配置
+resilience4j:
+  circuitbreaker:
+    instances:
+      user-service:
+        failure-rate-threshold: 50  # 失败率阈值50%
+        wait-duration-in-open-state: 10000  # 熔断持续时间10秒
+        sliding-window-size: 10  # 滑动窗口大小
+        minimum-number-of-calls: 5  # 最小调用次数
+      dorm-service:
+        failure-rate-threshold: 40  # 失败率阈值40%
+        wait-duration-in-open-state: 15000  # 熔断持续时间15秒
+        sliding-window-size: 15  # 滑动窗口大小
+        minimum-number-of-calls: 8  # 最小调用次数
+  retry:
+    instances:
+      user-service:
+        max-attempts: 3  # 最大重试次数
+        wait-duration: 1000  # 重试间隔1秒
+      dorm-service:
+        max-attempts: 2  # 最大重试次数
+        wait-duration: 2000  # 重试间隔2秒
+
+# Feign熔断器启用配置
+feign:
+  circuitbreaker:
+    enabled: true
+
+# 日志配置
+logging:
+  level:
+    com.kavic.studor.checkin_service: debug
+    org.mybatis: trace
+    org.apache.ibatis: trace
+    com.alibaba.nacos: info
